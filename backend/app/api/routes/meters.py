@@ -164,3 +164,82 @@ def update_meter(meter_id: int, body: MeterUpdate, db: Session = Depends(get_db)
     db.commit()
     db.refresh(meter)
     return MeterOut.model_validate(meter)
+
+from fastapi import Request
+from app.services.energy_service import _broadcast
+
+@router.post("/ingest", tags=["Telegraf Ingestion"])
+async def ingest_telegraf_data(request: Request, db: Session = Depends(get_db)):
+    payload = await request.json()
+    now = datetime.now(timezone.utc)
+    broadcast_batch = []
+
+    for item in payload.get("metrics", []):
+        tags = item.get("tags", {})
+        fields = item.get("fields", {})
+
+        meter_ident = tags.get("meter_id")
+        if not meter_ident:
+            continue
+
+        meter = _meter_q(db).filter(EnergyMeter.identification == meter_ident).first()
+        if not meter:
+            continue
+
+        reading = MeterReading(
+            timestamp=now,
+            meter_id=meter.id,
+            voltage_r=fields.get("voltage_r"),
+            voltage_y=fields.get("voltage_y"),
+            voltage_b=fields.get("voltage_b"),
+            current_r=fields.get("current_r"),
+            current_y=fields.get("current_y"),
+            current_b=fields.get("current_b"),
+            frequency=fields.get("frequency"),
+            active_power_kw=fields.get("active_power_kw"),
+            power_factor=fields.get("power_factor"),
+            active_energy_kwh=fields.get("active_energy_kwh"),
+            quality=0,
+            source="telegraf_live"
+        )
+        db.add(reading)
+
+        meter.last_seen = now
+        meter.communication_status = MeterStatus.ONLINE
+
+        voltages = [v for v in [reading.voltage_r, reading.voltage_y, reading.voltage_b] if v is not None]
+        currents = [c for c in [reading.current_r, reading.current_y, reading.current_b] if c is not None]
+
+        broadcast_batch.append({
+            "type": "meter_reading",
+            "meter_id": meter.id,
+            "meter_identification": meter.identification,
+            "machine_name": meter.machine.name if meter.machine else None,
+            "section_name": meter.machine.section.name if meter.machine and meter.machine.section else None,
+            "timestamp": now.isoformat(),
+            "active_power_kw": reading.active_power_kw,
+            "power_factor": reading.power_factor,
+            "voltage_r": reading.voltage_r,
+            "voltage_y": reading.voltage_y,
+            "voltage_b": reading.voltage_b,
+            "voltage_avg": round(sum(voltages) / len(voltages), 2) if voltages else None,
+            "current_r": reading.current_r,
+            "current_y": reading.current_y,
+            "current_b": reading.current_b,
+            "current_avg": round(sum(currents) / len(currents), 2) if currents else None,
+            "frequency": reading.frequency,
+            "active_energy_kwh": reading.active_energy_kwh,
+            "communication_status": "ONLINE",
+        })
+
+    db.commit()
+
+    if broadcast_batch:
+        await _broadcast({
+            "type": "batch_update",
+            "count": len(broadcast_batch),
+            "readings": broadcast_batch,
+        })
+
+    return {"status": "success", "ingested": len(broadcast_batch)}
+
