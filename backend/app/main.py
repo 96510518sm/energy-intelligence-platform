@@ -62,19 +62,19 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     logger.info("Database tables verified/created.")
 
-    task = asyncio.create_task(polling_loop())
-    logger.info("Simulation polling loop started.")
+   # task = asyncio.create_task(polling_loop())
+   # logger.info("Simulation polling loop started.")
     cleanup_task = asyncio.create_task(cleanup_loop())
     logger.info("Data retention cleanup loop started.")
 
     yield
 
-    task.cancel()
+    #task.cancel()
     cleanup_task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    #try:
+    #    await task
+    # except asyncio.CancelledError:
+    #    pass
     try:
         await cleanup_task
     except asyncio.CancelledError:
