@@ -1,22 +1,11 @@
 """
-Master data seed — Daman Unit 2 plant hierarchy.
-
-Structure matches the reference MOS system:
-
-Plant: Daman Unit 2
-  Shed: Conductor
-    Sections: Bunching, RBD, Stranding, Multiwire
-  Shed: Cable
-    Sections: Extruder, Armouring, Laying Up, Inner Sheathing,
-              Outer Sheathing, Core Rewinding, Cable Rewinding, Curing
-  Shed: Others
-    Sections: Others
+Master data seed — PIL 01 plant hierarchy.
 """
 
 PLANT_DATA = {
-    "name": "Daman Unit 2",
+    "name": "PIL 01",
     "location": "Daman, India",
-    "description": "Polycab India Limited – Daman Manufacturing Unit 2",
+    "description": "Polycab India Limited – PIL 01 Manufacturing Unit",
 }
 
 HIERARCHY = {
@@ -29,8 +18,12 @@ HIERARCHY = {
                 {"name": "Bunching-04", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-52"},
                 {"name": "Bunching-05", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-53"},
                 {"name": "Bunching-06", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-54"},
-                {"name": "Bunching-07", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-55"},
+                {"name": "Bunching-07 & Niehoff-02", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-55"},
                 {"name": "Bunching-08", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-56"},
+                {"name": "Niehoff Buncher-01 (09)", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-73"},
+                {"name": "Bunching-10", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-74"},
+                {"name": "Bunching-11", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-75"},
+                {"name": "Bunching-12", "type": "Bunching Machine", "rated_kw": 350, "meter": "PIL/2/EM-76"},
             ]
         },
         "RBD": {
@@ -52,7 +45,6 @@ HIERARCHY = {
                 {"name": "Stranding-10", "type": "Stranding Machine", "rated_kw": 250, "meter": "PIL/2/EM-62"},
             ]
         },
-        # MWD = Multi-Wire Drawing, displayed as "Multiwire" to match reference UI
         "Multiwire": {
             "machines": [
                 {"name": "MWD-04", "type": "MWD", "rated_kw": 300, "meter": "PIL/2/EM-04"},
@@ -63,7 +55,6 @@ HIERARCHY = {
         },
     },
     "Cable": {
-        # Extruder section = Insulation line machines
         "Extruder": {
             "machines": [
                 {"name": "Extruder-01", "type": "Extruder", "rated_kw": 220, "meter": "PIL/2/EM-11"},
@@ -103,7 +94,6 @@ HIERARCHY = {
                 {"name": "Extruder-08", "type": "Extruder", "rated_kw": 200, "meter": "PIL/2/EM-18"},
             ]
         },
-        # Sections present in reference MOS — no meters assigned yet
         "Core Rewinding": {"machines": []},
         "Cable Rewinding": {"machines": []},
         "Curing":          {"machines": []},
@@ -137,6 +127,13 @@ HIERARCHY = {
 # Meter make/model overrides — default is TRINITY TINY PRO 6
 METER_MAKE_MODEL: dict = {
     "default":        {"make": "TRINITY",  "model": "TINY PRO 6"},
+    "PIL/2/EM-49":    {"make": "RISHABH",  "model": "EM1320"},
+    "PIL/2/EM-50":    {"make": "RISHABH",  "model": "EM1320"},
+    "PIL/2/EM-51":    {"make": "RISHABH",  "model": "EM1320"},
+    "PIL/2/EM-52":    {"make": "RISHABH",  "model": "EM1320"},
+    "PIL/2/EM-53":    {"make": "RISHABH",  "model": "EM1320"},
+    "PIL/2/EM-54":    {"make": "RISHABH",  "model": "EM1320"},
+    "PIL/2/EM-75":    {"make": "RISHABH",  "model": "EM1320"},
     "PIL/2/EM-05":    {"make": "SECURE",   "model": "ELITE100"},
     "PIL/2/EM-09":    {"make": "SECURE",   "model": "ELITE100"},
     "PIL/2/EM-10":    {"make": "SECURE",   "model": "ELITE100"},
