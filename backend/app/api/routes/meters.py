@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session, joinedload
 from typing import List, Optional
 from datetime import datetime, timezone, timedelta
@@ -12,6 +12,7 @@ from app.models.user import User
 from app.schemas.meter import MeterOut, MeterCreate, MeterUpdate, MeterHealthOut
 from app.schemas.reading import MeterReadingOut
 from app.auth.dependencies import get_current_user
+from app.services.energy_service import _broadcast
 
 router = APIRouter(prefix="/meters", tags=["Meters"])
 
@@ -109,65 +110,6 @@ def meter_health(
     return result
 
 
-@router.get("/{meter_id}", response_model=MeterOut)
-def get_meter(meter_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    m = _meter_q(db).filter(EnergyMeter.id == meter_id).first()
-    if not m:
-        raise HTTPException(status_code=404, detail="Meter not found")
-    return _enrich(m)
-
-
-@router.get("/{meter_id}/latest", response_model=Optional[MeterReadingOut])
-def get_latest_reading(meter_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    reading = (
-        db.query(MeterReading)
-        .filter(MeterReading.meter_id == meter_id)
-        .order_by(MeterReading.timestamp.desc())
-        .first()
-    )
-    return reading
-
-
-@router.get("/{meter_id}/history", response_model=List[MeterReadingOut])
-def get_meter_history(
-    meter_id: int,
-    from_dt: Optional[datetime] = None,
-    to_dt: Optional[datetime] = None,
-    limit: int = 2880,      # default: 1 day of 30s data
-    db: Session = Depends(get_db),
-    _: User = Depends(get_current_user)
-):
-    q = db.query(MeterReading).filter(MeterReading.meter_id == meter_id)
-    if from_dt:
-        q = q.filter(MeterReading.timestamp >= from_dt)
-    if to_dt:
-        q = q.filter(MeterReading.timestamp <= to_dt)
-    return q.order_by(MeterReading.timestamp.desc()).limit(limit).all()
-
-
-@router.post("", response_model=MeterOut, status_code=201)
-def create_meter(body: MeterCreate, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    meter = EnergyMeter(**body.model_dump())
-    db.add(meter)
-    db.commit()
-    db.refresh(meter)
-    return MeterOut.model_validate(meter)
-
-
-@router.patch("/{meter_id}", response_model=MeterOut)
-def update_meter(meter_id: int, body: MeterUpdate, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    meter = db.query(EnergyMeter).filter(EnergyMeter.id == meter_id).first()
-    if not meter:
-        raise HTTPException(status_code=404, detail="Meter not found")
-    for k, v in body.model_dump(exclude_none=True).items():
-        setattr(meter, k, v)
-    db.commit()
-    db.refresh(meter)
-    return MeterOut.model_validate(meter)
-
-from fastapi import Request
-from app.services.energy_service import _broadcast
-
 @router.post("/ingest", tags=["Telegraf Ingestion"])
 async def ingest_telegraf_data(request: Request, db: Session = Depends(get_db)):
     payload = await request.json()
@@ -243,3 +185,59 @@ async def ingest_telegraf_data(request: Request, db: Session = Depends(get_db)):
 
     return {"status": "success", "ingested": len(broadcast_batch)}
 
+
+@router.get("/{meter_id}", response_model=MeterOut)
+def get_meter(meter_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    m = _meter_q(db).filter(EnergyMeter.id == meter_id).first()
+    if not m:
+        raise HTTPException(status_code=404, detail="Meter not found")
+    return _enrich(m)
+
+
+@router.get("/{meter_id}/latest", response_model=Optional[MeterReadingOut])
+def get_latest_reading(meter_id: int, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    reading = (
+        db.query(MeterReading)
+        .filter(MeterReading.meter_id == meter_id)
+        .order_by(MeterReading.timestamp.desc())
+        .first()
+    )
+    return reading
+
+
+@router.get("/{meter_id}/history", response_model=List[MeterReadingOut])
+def get_meter_history(
+    meter_id: int,
+    from_dt: Optional[datetime] = None,
+    to_dt: Optional[datetime] = None,
+    limit: int = 2880,      # default: 1 day of 30s data
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user)
+):
+    q = db.query(MeterReading).filter(MeterReading.meter_id == meter_id)
+    if from_dt:
+        q = q.filter(MeterReading.timestamp >= from_dt)
+    if to_dt:
+        q = q.filter(MeterReading.timestamp <= to_dt)
+    return q.order_by(MeterReading.timestamp.desc()).limit(limit).all()
+
+
+@router.post("", response_model=MeterOut, status_code=201)
+def create_meter(body: MeterCreate, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    meter = EnergyMeter(**body.model_dump())
+    db.add(meter)
+    db.commit()
+    db.refresh(meter)
+    return MeterOut.model_validate(meter)
+
+
+@router.patch("/{meter_id}", response_model=MeterOut)
+def update_meter(meter_id: int, body: MeterUpdate, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    meter = db.query(EnergyMeter).filter(EnergyMeter.id == meter_id).first()
+    if not meter:
+        raise HTTPException(status_code=404, detail="Meter not found")
+    for k, v in body.model_dump(exclude_none=True).items():
+        setattr(meter, k, v)
+    db.commit()
+    db.refresh(meter)
+    return MeterOut.model_validate(meter)
