@@ -12,6 +12,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from sqlalchemy import text
 from app.core.database import SessionLocal, engine, Base
 import app.models  # noqa — ensures all tables exist
 
@@ -109,8 +110,7 @@ def run():
                     if mcreated:
                         print(f"    + Meter {m['meter']} → {m['name']}")
 
-                # ── 3. Default admin user ─────────────────────────────────────
-        from sqlalchemy import text
+        # ── 3. Default admin user ─────────────────────────────────────
         admin, acreated = get_or_create(
             db, User,
             defaults={
@@ -135,7 +135,6 @@ def run():
             print(f"✓ Admin user created: admin / Admin@123")
         else:
             print(f"  Admin user exists & verified.")
-
 
         db.commit()
         print("✅ Master data seed complete.")
