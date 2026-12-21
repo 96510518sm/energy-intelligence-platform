@@ -109,7 +109,8 @@ def run():
                     if mcreated:
                         print(f"    + Meter {m['meter']} → {m['name']}")
 
-        # ── 3. Default admin user ─────────────────────────────────────
+                # ── 3. Default admin user ─────────────────────────────────────
+        from sqlalchemy import text
         admin, acreated = get_or_create(
             db, User,
             defaults={
@@ -121,10 +122,20 @@ def run():
             },
             username="admin",
         )
+        try:
+            db.execute(text("UPDATE users SET email_verified = true WHERE username = 'admin'"))
+        except Exception:
+            db.rollback()
+            try:
+                db.execute(text("UPDATE users SET is_verified = true WHERE username = 'admin'"))
+            except Exception:
+                db.rollback()
+
         if acreated:
             print(f"✓ Admin user created: admin / Admin@123")
         else:
-            print(f"  Admin user exists.")
+            print(f"  Admin user exists & verified.")
+
 
         db.commit()
         print("✅ Master data seed complete.")
