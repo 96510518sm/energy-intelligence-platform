@@ -68,6 +68,9 @@ export default function MachineDrawer() {
   const kw = live?.active_power_kw ?? 0
   const maxKw = machine?.rated_power_kw ?? 400
   const loadPct = Math.min(100, (kw / maxKw) * 100)
+    const liveKwh = (live as { active_energy_kwh?: number | null } | undefined)?.active_energy_kwh
+  const savedKwh = [...history].reverse().find((r) => r.active_energy_kwh != null)?.active_energy_kwh
+  const meterKwh = liveKwh ?? savedKwh
 
   if (!drawerOpen) return null
 
@@ -145,6 +148,17 @@ export default function MachineDrawer() {
             </div>
           </div>
 
+                    {/* Live meter reading */}
+          <div className="px-5 pb-3">
+            <div className="bg-surface-800 rounded-lg p-4 text-center">
+              <div className="text-[10px] text-surface-500 uppercase tracking-wider mb-1">
+                Live Meter Reading
+              </div>
+              <div className="text-3xl font-bold font-mono tabular-nums text-emerald-400">
+                {meterKwh != null ? `${meterKwh.toFixed(2)} kWh` : '—'}
+              </div>
+            </div>
+          </div>
           {/* Electrical params grid */}
           <div className="px-5 pb-4">
             <div className="grid grid-cols-3 gap-2">
