@@ -222,6 +222,60 @@ function PDBSection({
     </div>
   )
 }
+function TopSld({ meterByName, onNodeClick }: {
+  meterByName: Record<string, EnergyMeter>
+  onNodeClick: (meter: EnergyMeter) => void
+}) {
+  const readings = useRealtimeStore(s => s.readings)
+
+  // [x, y, title, rating, color, machine name]
+  const boxes: [number, number, string, string, string, string][] = [
+    [40, 10, 'Xformer', '', '#b45309', ''],
+    [270, 10, 'Solar main panel', 'ACB 1250 A', '#15803d', 'ACB / Solar Panel'],
+    [40, 145, 'ACB-01', '3200 A', '#111827', 'Incommer Breaker 1 New'],
+    [210, 145, 'ACB-02', '1250 A', '#111827', 'Incommer Breaker 2 New'],
+    [380, 145, 'ACB-03', '1250 A', '#111827', ''],
+    [570, 145, 'DG main panel', 'ACB 800 A', '#0369a1', 'DG'],
+    [220, 320, 'APFC-01', '', '#475569', 'APFC 1'],
+    [400, 320, 'APFC-02', '', '#475569', 'APFC 2'],
+  ]
+
+  return (
+    <svg viewBox="0 0 760 385" className="w-full">
+      <path fill="none" stroke="#94a3b8" strokeWidth="2"
+        d="M115 70V145 M360 70V95H115 M115 120H455 M285 120V145 M455 120V145
+           M115 205V270 M650 205V270 M295 292V320 M475 292V320" />
+
+      <rect x="20" y="270" width="720" height="22" rx="4" fill="#1d4ed8" />
+      <text x="380" y="285" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#fff">
+        MAIN BUS BAR — 415 V
+      </text>
+
+      <rect x="605" y="226" width="90" height="24" rx="3" fill="#0f172a" stroke="#94a3b8" />
+      <text x="650" y="242" textAnchor="middle" fontSize="11" fill="#e2e8f0">Inter-lock</text>
+
+      {boxes.map(([x, y, title, rating, color, name]) => {
+        const meter = meterByName[name]
+        const kw = meter ? readings[meter.id]?.active_power_kw : undefined
+        return (
+          <g key={title} onClick={() => meter && onNodeClick(meter)}
+            style={{ cursor: meter ? 'pointer' : 'default' }}>
+            <rect x={x} y={y} width="150" height="60" rx="6" fill={color} stroke="#94a3b8" />
+            <text x={x + 75} y={y + 22} textAnchor="middle" fontSize="13" fontWeight="bold" fill="#fff">
+              {title}
+            </text>
+            <text x={x + 75} y={y + 38} textAnchor="middle" fontSize="11" fill="#e2e8f0">
+              {rating}
+            </text>
+            <text x={x + 75} y={y + 53} textAnchor="middle" fontSize="11" fill="#fde047">
+              {kw != null ? `${kw.toFixed(1)} kW` : ''}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function SLDPage() {
@@ -262,7 +316,7 @@ export default function SLDPage() {
   }, [navigate])
 
   // Build display lists
-  const incomerNodes  = INCOMER_NAMES.filter(n => machineByName[n])
+
   const pdbNodes      = PDB_NAMES.filter(n => machineByName[n])
   const rbdNodes      = RBD_NAMES.filter(n => machineByName[n])
   const assignedNames = new Set([
@@ -330,49 +384,14 @@ export default function SLDPage() {
         ) : (
           <div className="p-4 lg:p-6 space-y-5 max-w-7xl mx-auto">
 
-            {/* ── LEVEL 0: INCOMERS ──────────────────────────────────── */}
-            {incomerNodes.length > 0 && (
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <Zap size={13} className="text-purple-400" />
-                  <span className="text-xs font-semibold text-surface-300 uppercase tracking-wider">
-                    Main Supply — Incomers
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 mb-3">
-                  {incomerNodes.map(name => {
-                    const m = meterByName[name]
-                    return (
-                      <MeterCard
-                        key={name}
-                        name={name}
-                        meter={m}
-                        machine={machineByName[name]}
-                        isIncomer
-                        onClick={() => m && handleNodeClick(m)}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* ── MAIN BUS BAR ─────────────────────────────────────────── */}
-            <div className="relative flex items-center py-1">
-              <div className="flex-1 h-4 rounded bg-gradient-to-r from-brand-800 via-brand-600 to-brand-800
-                border border-brand-500/40 shadow-md shadow-brand-900/40 flex items-center justify-center">
-                <span className="text-[9px] font-bold text-brand-200 tracking-widest uppercase">
-                  MAIN BUS BAR — 415 V
+                        <div className="card p-3">
+              <div className="flex items-center gap-2 mb-3">
+                <Zap size={13} className="text-purple-400" />
+                <span className="text-xs font-semibold text-surface-300 uppercase tracking-wider">
+                  Main Supply
                 </span>
               </div>
-            </div>
-
-            {/* Down arrow from bus */}
-            <div className="flex justify-center -mt-3 -mb-1">
-              <svg width="12" height="20" viewBox="0 0 12 20" fill="none">
-                <line x1="6" y1="0" x2="6" y2="13" stroke="#475569" strokeWidth="2"/>
-                <polygon points="6,20 2,13 10,13" fill="#475569"/>
-              </svg>
+              <TopSld meterByName={meterByName} onNodeClick={handleNodeClick} />
             </div>
 
             {/* ── LEVEL 1+2: PDB ACCORDION SECTIONS ───────────────────── */}
