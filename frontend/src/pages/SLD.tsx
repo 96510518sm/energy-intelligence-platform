@@ -246,7 +246,8 @@ function TopSld({ meterByName, onNodeClick }: {
         d="M115 70V145 M360 70V95H115 M115 120H455 M285 120V145 M455 120V145
            M115 205V270 M650 205V270 M295 292V320 M475 292V320" />
 
-      <rect x="20" y="270" width="720" height="22" rx="4" fill="#1d4ed8" />
+      <rect x="0" y="270" width="740" height="22" rx="4" fill="#1d4ed8" />
+      <rect x="0" y="270" width="11" height="115" fill="#1d4ed8" />
       <text x="380" y="285" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#fff">
         MAIN BUS BAR — 415 V
       </text>
@@ -394,35 +395,40 @@ export default function SLDPage() {
               <TopSld meterByName={meterByName} onNodeClick={handleNodeClick} />
             </div>
 
-            {/* ── LEVEL 1+2: PDB ACCORDION SECTIONS ───────────────────── */}
+                        {/* ── LEVEL 1+2: PDB ACCORDION SECTIONS ───────────────────── */}
             {pdbNodes.length > 0 && (
               <div>
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center gap-2 mb-3 pl-10">
                   <Activity size={13} className="text-brand-400" />
                   <span className="text-xs font-semibold text-surface-300 uppercase tracking-wider">
                     Distribution Boards & Loads
                   </span>
                 </div>
-                <div className="space-y-3">
+                <div className="relative space-y-3 pl-10">
+                  {/* vertical bus */}
+                  <div className="absolute left-3 bottom-0 w-3 bg-blue-700 rounded-b"
+                    style={{ top: -68 }} />
                   {pdbNodes.map(pdbName => {
                     const childNames = (PDB_FEEDS[pdbName] ?? []).filter(n => machineByName[n])
                     return (
-                      <PDBSection
-                        key={pdbName}
-                        pdbName={pdbName}
-                        pdbMeter={meterByName[pdbName]}
-                        pdbMachine={machineByName[pdbName]}
-                        childNames={childNames}
-                        meterByName={meterByName}
-                        machineByName={machineByName}
-                        onNodeClick={handleNodeClick}
-                      />
+                      <div key={pdbName} className="relative">
+                        {/* bus se PDB tak line */}
+                        <div className="absolute -left-4 top-16 w-4 h-1 bg-blue-500" />
+                        <PDBSection
+                          pdbName={pdbName}
+                          pdbMeter={meterByName[pdbName]}
+                          pdbMachine={machineByName[pdbName]}
+                          childNames={childNames}
+                          meterByName={meterByName}
+                          machineByName={machineByName}
+                          onNodeClick={handleNodeClick}
+                        />
+                      </div>
                     )
                   })}
                 </div>
               </div>
             )}
-
             {/* ── RBD DIRECT ───────────────────────────────────────────── */}
             {rbdNodes.length > 0 && (
               <div className="card overflow-hidden">
