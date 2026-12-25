@@ -1,17 +1,13 @@
 /**
  * SLD — Single Line Diagram (Electrical Distribution)
  *
- * Design:
- *  - No horizontal scroll — fully vertical, responsive
- *  - Dark industrial theme matching EnergyIQ
- *  - Hierarchy: Incomers (top KPI strip) → Main Bus Bar → PDB accordion sections
- *  - Each PDB section expands to show its child machines in a wrap grid
+ *  - Main supply (Xformer, Solar, ACBs, DG, APFC) drawn as a line diagram
+ *  - Main bus bar runs down the page and feeds every PDB, RBD and other loads
  *  - Click any node → navigate to Meter Detail page (/meter-detail/:meterId)
  */
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopBar from '../components/layout/TopBar'
-import StatusBadge from '../components/common/StatusBadge'
 import { useHierarchy } from '../hooks/useHierarchy'
 import { useRealtimeStore } from '../store/realtimeStore'
 import { fetchMeters, fetchMachines } from '../api/hierarchy'
@@ -53,12 +49,11 @@ function pfColour(pf?: number) {
 
 // ── Compact meter/machine card ─────────────────────────────────────────────────
 function MeterCard({
-  name, meter, machine, isIncomer, isPDB, onClick,
+  name, meter, machine, isPDB, onClick,
 }: {
   name: string
   meter?: EnergyMeter
   machine?: Machine
-  isIncomer?: boolean
   isPDB?: boolean
   onClick?: () => void
 }) {
@@ -69,7 +64,7 @@ function MeterCard({
   const rated    = machine?.rated_power_kw ?? 400
   const pct      = Math.min(100, rated > 0 ? (kw / rated) * 100 : 0)
   const col      = live ? loadColour(pct) : '#64748b'
-  const accent   = isIncomer ? '#8b5cf6' : isPDB ? '#3b82f6' : col
+  const accent   = isPDB ? '#3b82f6' : col
 
   return (
     <button
@@ -78,7 +73,6 @@ function MeterCard({
                  transition-all hover:scale-[1.02] active:scale-[0.99]"
       style={{ borderColor: `${accent}30`, backgroundColor: `${accent}08` }}
     >
-      {/* Top row: status dot + name */}
       <div className="flex items-start gap-1.5">
         <span className="w-2 h-2 rounded-full mt-0.5 shrink-0" style={{ backgroundColor: col }} />
         <span className="text-[10px] font-semibold text-surface-100 leading-tight line-clamp-2 flex-1">
@@ -86,12 +80,10 @@ function MeterCard({
         </span>
       </div>
 
-      {/* PF */}
       <div className="text-[11px] font-bold tabular-nums" style={{ color: pfColour(pf) }}>
         PF {pf != null ? pf.toFixed(2) : '—'}
       </div>
 
-      {/* kW */}
       <div className="flex items-center gap-1">
         <Radio size={9} style={{ color: col }} />
         <span className="text-[11px] font-bold font-mono tabular-nums" style={{ color: col }}>
@@ -99,13 +91,11 @@ function MeterCard({
         </span>
       </div>
 
-      {/* Load bar */}
       <div className="w-full h-1 rounded-full bg-surface-700 overflow-hidden">
         <div className="h-full rounded-full transition-all duration-700"
           style={{ width: `${pct}%`, backgroundColor: col }} />
       </div>
 
-      {/* Meter ID */}
       {meter && (
         <div className="text-[8px] font-mono text-surface-600 truncate">{meter.identification}</div>
       )}
@@ -142,16 +132,13 @@ function PDBSection({
         onClick={() => setOpen(v => !v)}
         className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-800/40 transition-colors"
       >
-        {/* Collapse icon */}
         {open
           ? <ChevronDown size={14} className="text-surface-500 shrink-0" />
           : <ChevronRight size={14} className="text-surface-500 shrink-0" />
         }
 
-        {/* Vertical bar accent */}
         <div className="w-1 h-8 rounded-full bg-brand-500 shrink-0" />
 
-        {/* PDB info */}
         <div className="flex-1 text-left min-w-0">
           <div className="text-sm font-semibold text-surface-100">{pdbName}</div>
           <div className="text-[10px] text-surface-500">
@@ -159,7 +146,6 @@ function PDBSection({
           </div>
         </div>
 
-        {/* PDB live stats */}
         <div className="flex items-center gap-4 shrink-0 text-right">
           <div>
             <div className="text-sm font-bold font-mono text-blue-400">{pdbKw.toFixed(1)} kW</div>
@@ -175,7 +161,6 @@ function PDBSection({
           </div>
         </div>
 
-        {/* Clickable PDB node */}
         <div onClick={e => { e.stopPropagation(); if (pdbMeter) onNodeClick(pdbMeter) }}
           className="shrink-0 ml-2">
           <MeterCard
@@ -187,7 +172,6 @@ function PDBSection({
         </div>
       </button>
 
-      {/* Connection line */}
       {open && (
         <div className="flex flex-col items-center py-0">
           <div className="w-px h-3 bg-surface-600" />
@@ -195,7 +179,6 @@ function PDBSection({
         </div>
       )}
 
-      {/* Child machine grid */}
       {open && (
         <div className="px-4 pb-4 pt-1">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
@@ -222,6 +205,8 @@ function PDBSection({
     </div>
   )
 }
+
+// ── Main supply line diagram ──────────────────────────────────────────────────
 function TopSld({ meterByName, onNodeClick }: {
   meterByName: Record<string, EnergyMeter>
   onNodeClick: (meter: EnergyMeter) => void
@@ -242,18 +227,21 @@ function TopSld({ meterByName, onNodeClick }: {
 
   return (
     <svg viewBox="0 0 760 385" className="w-full">
+      {/* Supply lines; DG interlocks with ACB-01 */}
       <path fill="none" stroke="#94a3b8" strokeWidth="2"
         d="M115 70V145 M360 70V95H115 M115 120H455 M285 120V145 M455 120V145
-           M115 205V270 M650 205V270 M295 292V320 M475 292V320" />
+           M115 205V270 M650 205V238H115 M295 292V320 M475 292V320" />
+      <polygon points="117,238 127,233 127,243" fill="#94a3b8" />
 
+      {/* Main bus bar and its drop to the loads below */}
       <rect x="0" y="270" width="740" height="22" rx="4" fill="#1d4ed8" />
       <rect x="0" y="270" width="11" height="115" fill="#1d4ed8" />
       <text x="380" y="285" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#fff">
         MAIN BUS BAR — 415 V
       </text>
 
-      <rect x="605" y="226" width="90" height="24" rx="3" fill="#0f172a" stroke="#94a3b8" />
-      <text x="650" y="242" textAnchor="middle" fontSize="11" fill="#e2e8f0">Inter-lock</text>
+      <rect x="335" y="226" width="90" height="24" rx="3" fill="#0f172a" stroke="#94a3b8" />
+      <text x="380" y="242" textAnchor="middle" fontSize="11" fill="#e2e8f0">Inter-lock</text>
 
       {boxes.map(([x, y, title, rating, color, name]) => {
         const meter = meterByName[name]
@@ -317,7 +305,6 @@ export default function SLDPage() {
   }, [navigate])
 
   // Build display lists
-
   const pdbNodes      = PDB_NAMES.filter(n => machineByName[n])
   const rbdNodes      = RBD_NAMES.filter(n => machineByName[n])
   const assignedNames = new Set([
@@ -326,6 +313,12 @@ export default function SLDPage() {
     ...RBD_NAMES,
   ])
   const unassigned = machines.filter(m => !assignedNames.has(m.name)).map(m => m.name)
+
+  // Groups fed directly from the bus, below the PDBs
+  const directGroups = [
+    { title: 'RBD — Direct to Bus', names: rbdNodes },
+    { title: 'Other Loads', names: unassigned },
+  ].filter(g => g.names.length > 0)
 
   return (
     <div className="flex flex-col h-full">
@@ -385,7 +378,8 @@ export default function SLDPage() {
         ) : (
           <div className="p-4 lg:p-6 space-y-5 max-w-7xl mx-auto">
 
-                        <div className="card p-3">
+            {/* ── LEVEL 0: MAIN SUPPLY ─────────────────────────────────── */}
+            <div className="card p-3">
               <div className="flex items-center gap-2 mb-3">
                 <Zap size={13} className="text-purple-400" />
                 <span className="text-xs font-semibold text-surface-300 uppercase tracking-wider">
@@ -395,87 +389,59 @@ export default function SLDPage() {
               <TopSld meterByName={meterByName} onNodeClick={handleNodeClick} />
             </div>
 
-                        {/* ── LEVEL 1+2: PDB ACCORDION SECTIONS ───────────────────── */}
-            {pdbNodes.length > 0 && (
-              <div>
-                <div className="flex items-center gap-2 mb-3 pl-10">
-                  <Activity size={13} className="text-brand-400" />
-                  <span className="text-xs font-semibold text-surface-300 uppercase tracking-wider">
-                    Distribution Boards & Loads
-                  </span>
-                </div>
-                <div className="relative space-y-3 pl-10">
-                  {/* vertical bus */}
-                  <div className="absolute left-3 bottom-0 w-3 bg-blue-700 rounded-b"
-                    style={{ top: -68 }} />
-                  {pdbNodes.map(pdbName => {
-                    const childNames = (PDB_FEEDS[pdbName] ?? []).filter(n => machineByName[n])
-                    return (
-                      <div key={pdbName} className="relative">
-                        {/* bus se PDB tak line */}
-                        <div className="absolute -left-4 top-16 w-4 h-1 bg-blue-500" />
-                        <PDBSection
-                          pdbName={pdbName}
-                          pdbMeter={meterByName[pdbName]}
-                          pdbMachine={machineByName[pdbName]}
-                          childNames={childNames}
-                          meterByName={meterByName}
-                          machineByName={machineByName}
-                          onNodeClick={handleNodeClick}
-                        />
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-            {/* ── RBD DIRECT ───────────────────────────────────────────── */}
-            {rbdNodes.length > 0 && (
-              <div className="card overflow-hidden">
-                <div className="card-header">
-                  <span className="text-sm font-semibold text-surface-200">RBD — Direct to Bus</span>
-                  <span className="text-xs text-surface-500">{rbdNodes.length} machines</span>
-                </div>
-                <div className="p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                  {rbdNodes.map(name => {
-                    const m = meterByName[name]
-                    return (
-                      <MeterCard
-                        key={name}
-                        name={name}
-                        meter={m}
-                        machine={machineByName[name]}
-                        onClick={() => m && handleNodeClick(m)}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-            )}
+            {/* ── LOADS FED FROM THE BUS ───────────────────────────────── */}
+            <div className="relative space-y-3 pl-10">
+              {/* vertical bus, runs to the last group */}
+              <div className="absolute left-3 bottom-0 w-3 bg-blue-700 rounded-b" style={{ top: -36 }} />
 
-            {/* ── UNASSIGNED ────────────────────────────────────────────── */}
-            {unassigned.length > 0 && (
-              <div className="card overflow-hidden">
-                <div className="card-header">
-                  <span className="text-sm font-semibold text-surface-200">Other Loads</span>
-                  <span className="text-xs text-surface-500">{unassigned.length} machines</span>
-                </div>
-                <div className="p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-                  {unassigned.map(name => {
-                    const m = meterByName[name]
-                    return (
-                      <MeterCard
-                        key={name}
-                        name={name}
-                        meter={m}
-                        machine={machineByName[name]}
-                        onClick={() => m && handleNodeClick(m)}
-                      />
-                    )
-                  })}
-                </div>
+              <div className="flex items-center gap-2">
+                <Activity size={13} className="text-brand-400" />
+                <span className="text-xs font-semibold text-surface-300 uppercase tracking-wider">
+                  Distribution Boards & Loads
+                </span>
               </div>
-            )}
+
+              {pdbNodes.map(pdbName => (
+                <div key={pdbName} className="relative">
+                  <div className="absolute -left-4 top-16 w-4 h-1 bg-blue-500" />
+                  <PDBSection
+                    pdbName={pdbName}
+                    pdbMeter={meterByName[pdbName]}
+                    pdbMachine={machineByName[pdbName]}
+                    childNames={(PDB_FEEDS[pdbName] ?? []).filter(n => machineByName[n])}
+                    meterByName={meterByName}
+                    machineByName={machineByName}
+                    onNodeClick={handleNodeClick}
+                  />
+                </div>
+              ))}
+
+              {directGroups.map(g => (
+                <div key={g.title} className="relative">
+                  <div className="absolute -left-4 top-5 w-4 h-1 bg-blue-500" />
+                  <div className="card overflow-hidden">
+                    <div className="card-header">
+                      <span className="text-sm font-semibold text-surface-200">{g.title}</span>
+                      <span className="text-xs text-surface-500">{g.names.length} machines</span>
+                    </div>
+                    <div className="p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                      {g.names.map(name => {
+                        const m = meterByName[name]
+                        return (
+                          <MeterCard
+                            key={name}
+                            name={name}
+                            meter={m}
+                            machine={machineByName[name]}
+                            onClick={() => m && handleNodeClick(m)}
+                          />
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
 
           </div>
         )}
